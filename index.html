@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+  <title>Mini Clash Royale</title>
+  <style>
+    :root { --ink:#16243a; --cream:#fff8dc; --gold:#f6c84a; --red:#ef5a63; --blue:#3fa9f5; }
+    * { box-sizing:border-box; }
+    html,body { margin:0; width:100%; height:100%; overflow:hidden; background:#172238; font-family:Trebuchet MS,Arial,sans-serif; }
+    body { display:grid; place-items:center; }
+    #app { position:relative; width:min(100vw, 900px); height:min(100dvh, 900px); background:#87c96d; overflow:hidden; box-shadow:0 20px 60px #08101c99; }
+    canvas { display:block; width:100%; height:100%; touch-action:none; }
+    #hud { position:absolute; inset:0; pointer-events:none; }
+    .topbar { position:absolute; left:0; right:0; top:0; height:72px; display:flex; align-items:center; justify-content:center; gap:18px; background:linear-gradient(#1c2c49ee,#1c2c49cc); border-bottom:4px solid #0d1628; color:white; }
+    .tower-count { display:flex; align-items:center; gap:8px; min-width:170px; }
+    .tower-count.right { justify-content:flex-end; }
+    .team { font-weight:900; font-size:20px; text-shadow:0 2px #000; }
+    .score { display:flex; gap:4px; }
+    .crown { width:18px; height:18px; background:#b4c3d7; clip-path:polygon(0 45%,20% 32%,35% 55%,50% 10%,65% 55%,80% 32%,100% 45%,91% 100%,9% 100%); }
+    .crown.live { background:#ffc83d; filter:drop-shadow(0 1px 1px #000); }
+    #timer { min-width:88px; height:44px; border-radius:12px; background:#0c1730; border:2px solid #526487; display:grid; place-items:center; font-size:24px; font-weight:900; }
+    #cards { position:absolute; left:0; right:0; bottom:0; height:128px; display:flex; align-items:flex-end; justify-content:center; gap:8px; padding:8px 10px 10px; background:linear-gradient(transparent,#101a2dde 18%,#101a2d); pointer-events:auto; }
+    .card { position:relative; width:min(92px,19vw); height:112px; border:4px solid #314a71; border-radius:12px; background:#f5d58a; box-shadow:0 5px 0 #0b1322,0 9px 12px #0008; cursor:pointer; transition:.08s transform,.08s filter; overflow:hidden; }
+    .card.selected { transform:translateY(-10px); border-color:#ffe36b; filter:brightness(1.12); }
+    .card.disabled { filter:saturate(.25) brightness(.65); cursor:not-allowed; }
+    .card-name { position:absolute; left:0; right:0; bottom:0; height:26px; display:grid; place-items:center; background:#f7efd5; color:#26334d; font-size:12px; font-weight:900; border-top:2px solid #7c704d; }
+    .cost { position:absolute; z-index:2; left:-5px; top:-5px; width:36px; height:36px; display:grid; place-items:center; border-radius:50%; background:#aa72f2; color:white; border:3px solid #eee2ff; font-weight:900; text-shadow:0 2px #4d2f78; }
+    .art { height:82px; position:relative; display:grid; place-items:center; font-size:54px; }
+    #elixir { position:absolute; left:50%; bottom:120px; transform:translateX(-50%); height:18px; width:260px; max-width:70%; border:3px solid #18294a; border-radius:12px; background:#232b54; overflow:hidden; box-shadow:0 3px 5px #0007; }
+    #elixirFill { height:100%; width:50%; background:linear-gradient(90deg,#b46fff,#d99cff); transition:width .2s linear; }
+    #elixirText { position:absolute; left:50%; bottom:139px; transform:translateX(-50%); color:white; font-weight:900; text-shadow:0 2px 3px #000; }
+    #overlay { position:absolute; inset:0; z-index:10; display:none; place-items:center; background:#111b31c9; backdrop-filter:blur(3px); }
+    #overlay.show { display:grid; }
+    .modal { width:min(390px,86vw); padding:28px 24px 22px; border-radius:20px; text-align:center; background:#fff4c9; border:5px solid #26385a; box-shadow:0 14px 0 #11192a,0 25px 40px #0008; }
+    .modal h1 { margin:4px 0 8px; color:#26385a; font-size:38px; }
+    .modal p { margin:0 0 18px; font-weight:bold; color:#5a5a69; }
+    .modal button { border:0; border-radius:10px; padding:12px 24px; background:#ef6269; color:white; font-size:18px; font-weight:900; box-shadow:0 5px #9d3540; cursor:pointer; }
+    @media (max-height:650px) { #cards { height:104px; } .card { height:94px; } .art { height:64px; font-size:42px; } .card-name { height:24px; } #elixir { bottom:99px; } #elixirText { bottom:118px; } .topbar { height:58px; } }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <canvas id="game"></canvas>
+    <div id="hud">
+      <div class="topbar">
+        <div class="tower-count"><span class="team">RED</span><div class="score" id="redCrowns"><i class="crown live"></i><i class="crown live"></i><i class="crown"></i></div></div>
+        <div id="timer">1:30</div>
+        <div class="tower-count right"><div class="score" id="blueCrowns"><i class="crown live"></i><i class="crown live"></i><i class="crown"></i></div><span class="team">BLUE</span></div>
+      </div>
+      <div id="elixirText">ELIXIR</div><div id="elixir"><div id="elixirFill"></div></div>
+      <div id="cards"></div>
+    </div>
+    <div id="overlay"><div class="modal"><h1 id="resultTitle">Victory!</h1><p id="resultText">You destroyed the enemy towers.</p><button id="restart">PLAY AGAIN</button></div></div>
+  </div>
+<script>
+const canvas=document.getElementById('game'), ctx=canvas.getContext('2d');
+const app=document.getElementById('app'), cardsEl=document.getElementById('cards'), fill=document.getElementById('elixirFill'), timerEl=document.getElementById('timer');
+let W=0,H=0,DPR=1,last=0,running=true;
+function resize(){const r=app.getBoundingClientRect();W=r.width;H=r.height;DPR=Math.min(devicePixelRatio||1,2);canvas.width=W*DPR;canvas.height=H*DPR;ctx.setTransform(DPR,0,0,DPR,0,0)}
+addEventListener('resize',resize);resize();
+const types={
+ knight:{name:'Knight',cost:3,icon:'♞',hp:360,dmg:45,speed:48,range:25,rate:.85,color:'#efb94f'},
+ archer:{name:'Archers',cost:3,icon:'🏹',hp:210,dmg:38,speed:42,range:175,rate:.9,color:'#65aee9'},
+ giant:{name:'Giant',cost:5,icon:'🗿',hp:780,dmg:72,speed:30,range:34,rate:1.6,color:'#9e6b45',building:true},
+ bomber:{name:'Bomber',cost:4,icon:'💣',hp:260,dmg:75,speed:38,range:125,rate:1.35,color:'#777f92',splash:true}
+};
+let deck=['knight','archer','giant','bomber'],selected=null,elixir=5,units=[],towers=[],particles=[],time=90,enemySpawn=2;
+function makeTower(x,y,team){return{x,y,team,hp:900,maxHp:900,r:32,range:210,rate:.75,cool:Math.random(),dead:false}}
+function reset(){units=[];particles=[];towers=[makeTower(W*.22,90,'red'),makeTower(W*.78,90,'red'),makeTower(W*.5,42,'red'),makeTower(W*.22,H-90,'blue'),makeTower(W*.78,H-90,'blue'),makeTower(W*.5,H-42,'blue')];selected=null;elixir=5;time=90;enemySpawn=2;running=true;document.getElementById('overlay').classList.remove('show');renderCards()}
+function renderCards(){cardsEl.innerHTML='';deck.forEach(k=>{const t=types[k],c=document.createElement('div');c.className='card'+(selected===k?' selected':'')+(elixir<t.cost?' disabled':'');c.innerHTML=`<b class="cost">${t.cost}</b><div class="art" style="background:#${k==='knight'?'c8a55b':k==='archer'?'82bbeb':k==='giant'?'b68a63':'9ca3af'}">${t.icon}</div><div class="card-name">${t.name}</div>`;c.onclick=()=>{if(!running)return;if(elixir>=t.cost){selected=selected===k?null:k}else selected=null;renderCards()};cardsEl.appendChild(c)})}
+function spawn(x,y,team,type){const t=types[type];units.push({x,y,team,type,hp:t.hp,maxHp:t.hp,dmg:t.dmg,speed:t.speed,range:t.range,rate:t.rate,cool:Math.random()*t.rate,r:t.type==='giant'?20:16,building:t.building,splash:t.splash,hitFlash:0})}
+function enemyType(){return deck[Math.floor(Math.random()*deck.length)]}
+canvas.addEventListener('pointerdown',e=>{if(!running||!selected)return;const r=canvas.getBoundingClientRect(),y=e.clientY-r.top,x=e.clientX-r.left;if(y>H-72||y<72)return;if(y<H*.5-20)return;const t=types[selected];if(elixir<t.cost)return;elixir-=t.cost;spawn(x,y,'blue',selected);selected=null;burst(x,y,'#66b8ff',12);renderCards()});
+function nearest(list,x,y,pred){let b=null,d=1e9;for(const o of list){if(o.dead||o.team===pred)continue;const dd=(o.x-x)**2+(o.y-y)**2;if(dd<d){d=dd;b=o}}return b}
+function targetFor(u){let enemy=[];for(const t of towers)if(!t.dead&&t.team!==u.team)enemy.push(t);for(const v of units)if(v.team!==u.team)enemy.push(v);if(u.building)enemy=enemy.filter(o=>o.r===32);let b=null,d=1e9;for(const o of enemy){const dd=(o.x-u.x)**2+(o.y-u.y)**2;if(dd<d){d=dd;b=o}}return b}
+function burst(x,y,color,n=8){for(let i=0;i<n;i++)particles.push({x,y,vx:(Math.random()-0.5)*120,vy:(Math.random()-0.5)*120,life:.5,color,r:2+Math.random()*4})}
+function update(dt){if(!running)return;time-=dt;if(time<0)time=0;elixir=Math.min(10,elixir+dt*.22);fill.style.width=(elixir*10)+'%';renderTimer();enemySpawn-=dt;if(enemySpawn<=0){const side=H*.18+Math.random()*H*.24,x=W*(.24+Math.random()*.52);spawn(x,side,'red',enemyType());enemySpawn=1.8+Math.random()*2.2}
+  towers.forEach(t=>{if(t.dead)return;t.cool-=dt;if(t.cool<=0){const e=nearest(units,t.x,t.y,t.team);if(e){const d=Math.hypot(e.x-t.x,e.y-t.y);if(d<t.range){e.hp-=42;t.cool=t.rate;burst(e.x,e.y,t.team==='blue'?'#66b8ff':'#ff7b83',5)}}}});
+  units.forEach(u=>{u.cool-=dt;u.hitFlash-=dt;const target=targetFor(u);if(!target)return;const d=Math.hypot(target.x-u.x,target.y-u.y);if(d<=u.range){if(u.cool<=0){u.cool=u.rate;if(u.splash){for(const v of units)if(v.team!==u.team&&Math.hypot(v.x-target.x,v.y-target.y)<55){v.hp-=u.dmg;v.hitFlash=.08}}target.hp-=u.dmg;u.hitFlash=.08;burst(target.x,target.y,u.team==='blue'?'#79bfff':'#ff8a91',u.splash?10:5)} }else{const s=u.speed*dt,a=Math.atan2(target.y-u.y,target.x-u.x);u.x+=Math.cos(a)*s;u.y+=Math.sin(a)*s}});
+  for(const u of units)if(u.hp<=0)burst(u.x,u.y,'#ffe29a',10);units=units.filter(u=>u.hp>0);
+  towers.forEach(t=>{if(t.hp<=0&&!t.dead){t.dead=true;burst(t.x,t.y,t.team==='blue'?'#66b8ff':'#ff7b83',30)}});
+  particles.forEach(p=>{p.life-=dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=80*dt});particles=particles.filter(p=>p.life>0);
+  checkEnd();
+}
+function renderTimer(){const m=Math.floor(time/60),s=Math.ceil(time%60);timerEl.textContent=m+':'+String(s).padStart(2,'0')}
+function checkEnd(){const red=towers.filter(t=>t.team==='red'&&t.dead).length,blue=towers.filter(t=>t.team==='blue'&&t.dead).length;if(red>=3||blue>=3||time<=0){running=false;const won=blue>=3||time<=0&&blue>red;showEnd(won)}}
+function showEnd(won){document.getElementById('resultTitle').textContent=won?'Victory!':'Defeat';document.getElementById('resultText').textContent=won?'Your blue towers crushed the arena.':'The red army held the arena.';document.getElementById('overlay').classList.add('show')}
+function draw(){ctx.clearRect(0,0,W,H);ctx.fillStyle='#74b96b';ctx.fillRect(0,0,W,H);
+  ctx.strokeStyle='#68aa61';ctx.lineWidth=2;for(let y=90;y<H;y+=68){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke()}for(let x=60;x<W;x+=78){ctx.beginPath();ctx.moveTo(x,72);ctx.lineTo(x,H-72);ctx.stroke()}
+  ctx.fillStyle='#d9c56f';ctx.fillRect(W*.5-18,72,36,H-144);ctx.fillStyle='#bdaa60';ctx.fillRect(W*.5-2,72,4,H-144);ctx.fillStyle='#97cc72';ctx.fillRect(0,72,W,18);ctx.fillRect(0,H-90,W,18);
+  ctx.fillStyle='#e6d57c';ctx.beginPath();ctx.arc(W*.5,H*.5,55,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#fff5a8';ctx.lineWidth=5;ctx.beginPath();ctx.arc(W*.5,H*.5,36,0,Math.PI*2);ctx.stroke();ctx.beginPath();ctx.moveTo(W*.5-52,H*.5);ctx.lineTo(W*.5+52,H*.5);ctx.stroke();
+  towers.forEach(t=>{if(t.dead){ctx.fillStyle='#4d5947';ctx.beginPath();ctx.ellipse(t.x,t.y+8,32,18,0,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#26342a';ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(t.x-22,t.y+8);ctx.lineTo(t.x+22,t.y+8);ctx.stroke();return}drawTower(t)});
+  units.forEach(u=>drawUnit(u));particles.forEach(p=>{ctx.globalAlpha=Math.max(0,p.life*2);ctx.fillStyle=p.color;ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,Math.PI*2);ctx.fill();ctx.globalAlpha=1});
+}
+function drawTower(t){ctx.save();ctx.translate(t.x,t.y);ctx.fillStyle='#202c44';ctx.fillRect(-27,-15,54,37);ctx.fillStyle=t.team==='blue'?'#54aee9':'#df6268';ctx.beginPath();ctx.moveTo(-28,-13);ctx.lineTo(-20,-32);ctx.lineTo(-8,-20);ctx.lineTo(0,-38);ctx.lineTo(9,-20);ctx.lineTo(21,-32);ctx.lineTo(28,-13);ctx.closePath();ctx.fill();ctx.fillStyle='#6f819e';ctx.beginPath();ctx.arc(0,4,18,0,Math.PI*2);ctx.fill();ctx.fillStyle='#dce8ef';ctx.beginPath();ctx.arc(0,2,10,0,Math.PI*2);ctx.fill();ctx.restore();ctx.fillStyle='#17223a';ctx.fillRect(t.x-30,t.y+25,60,7);ctx.fillStyle=t.team==='blue'?'#55aef5':'#ef6268';ctx.fillRect(t.x-30,t.y+25,60*(t.hp/t.maxHp),7)}
+function drawUnit(u){const t=types[u.type];ctx.save();ctx.translate(u.x,u.y);ctx.fillStyle='#0004';ctx.beginPath();ctx.ellipse(0,15,17,7,0,0,Math.PI*2);ctx.fill();ctx.fillStyle=u.team==='blue'?'#55b5f3':'#ed696f';ctx.beginPath();ctx.arc(0,0,u.r,0,Math.PI*2);ctx.fill();ctx.strokeStyle=u.hitFlash>0?'#fff':'#263650';ctx.lineWidth=3;ctx.stroke();ctx.font=`${u.r*1.45}px Arial`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(t.icon,0,1);ctx.restore();ctx.fillStyle='#20283a';ctx.fillRect(u.x-20,u.y-u.r-12,40,5);ctx.fillStyle=u.team==='blue'?'#65bdf8':'#f36d73';ctx.fillRect(u.x-20,u.y-u.r-12,40*(u.hp/u.maxHp),5)}
+function loop(ts){const dt=Math.min(.033,(ts-last)/1000||0);last=ts;if(running)update(dt);draw();requestAnimationFrame(loop)}
+document.getElementById('restart').onclick=reset;renderCards();reset();requestAnimationFrame(loop);
+</script>
+</body>
+</html>
